@@ -48,11 +48,12 @@ const STEPS_PER_FRAME = 1;
 /**
  * The 2d context, or a clear failure at the one place it can be asked for.
  *
- * Narrowing does not cross into a closure, so a `getContext` checked in `mount` would still be
- * `CanvasRenderingContext2D | null` to the paint and readback functions nested in it -- and the
- * alternative, carrying the maybe into every `putImageData`, is a page that fails inside the
- * animation loop instead of at boot. A browser that will not hand this canvas a 2d context cannot
- * show the frost at all, so this is the seam that decides it.
+ * Asking here rather than checking once inside `mount`: tsc 7.0.2 does not carry a null
+ * check into a hoisted `function` declaration, so `if (ctx === null) throw` written in
+ * `mount` still leaves the painters nested in it holding `CanvasRenderingContext2D | null`
+ * (measured: three TS18047 findings on `ctx.putImageData` and friends), even though the
+ * same check does cross into an arrow function created after it. A function that *returns*
+ * the non-null type is the smallest thing that works.
  *
  * @param {HTMLCanvasElement} canvas @returns {CanvasRenderingContext2D}
  */
