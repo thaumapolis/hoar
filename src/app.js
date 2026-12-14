@@ -18,6 +18,7 @@ import {
 // 1789 cells wide measured 5.9 fps on desktop and 13.5 fps on a phone, which feels
 // broken. 960 cells wide (about 1.05M cells with STEPS_PER_FRAME below) holds 60 fps.
 const MAX_GRID_CELLS = 1_050_000;
+/** @param {number} cssW @param {number} cssH @param {number} dpr @returns {number} */
 function gridWidthFor(cssW, cssH, dpr) {
   const aspect = Math.min(1.5, Math.max(0.5, cssH / cssW));
   const want = Math.round(cssW * dpr);
@@ -44,6 +45,47 @@ const BREATH_STRENGTH = 0.14;
 // pace a visitor sees is set by CHILL_PER_STEP and the front speed, not by this.
 const STEPS_PER_FRAME = 1;
 
+/**
+ * The 2d context, or a clear failure at the one place it can be asked for.
+ *
+ * Narrowing does not cross into a closure, so a `getContext` checked in `mount` would still be
+ * `CanvasRenderingContext2D | null` to the paint and readback functions nested in it -- and the
+ * alternative, carrying the maybe into every `putImageData`, is a page that fails inside the
+ * animation loop instead of at boot. A browser that will not hand this canvas a 2d context cannot
+ * show the frost at all, so this is the seam that decides it.
+ *
+ * @param {HTMLCanvasElement} canvas @returns {CanvasRenderingContext2D}
+ */
+function context2d(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (ctx === null) throw new Error('the frost field needs a 2d canvas context');
+  return ctx;
+}
+
+/**
+ * The seven elements the pane is made of. Named rather than inlined so the lookups that start the
+ * app are a contract: a missing id is a type error, not a null read three functions later.
+ *
+ * @typedef {object} Els
+ * @property {HTMLCanvasElement} canvas
+ * @property {HTMLButtonElement} btnBreath
+ * @property {HTMLButtonElement} btnSeed
+ * @property {HTMLButtonElement} btnClear
+ * @property {HTMLElement} readFrost
+ * @property {HTMLElement} readFuel
+ * @property {HTMLElement} note
+ */
+
+/**
+ * What `mount` hands back to the boot script and to the interaction tests: the field itself,
+ * and the two reads that let a failing test say which link in the chain broke.
+ *
+ * @typedef {object} Pane
+ * @property {import('./sim.js').World} world
+ * @property {() => boolean} isBreathing
+ * @property {() => number} breathPeak
+ */
+/** @param {Els} els @returns {Pane} */
 export function mount(els) {
   // Declared first: resize() -> reset() -> freshWorld() writes breathField, and a
   // `let` below that call site is a temporal-dead-zone error at startup.
@@ -53,6 +95,7 @@ export function mount(els) {
   // several solver steps per frame and re-chills each one, so a single
   // breathPatch() on pointerdown was erased before the ice noticed it. Painting a
   // field the loop consumes every step is what makes the mechanic actually visible.
+  /** @type {Float64Array|null} */
   let breathField = null;
   let hasInteracted = false;
   let announcedFull = false;
@@ -60,12 +103,15 @@ export function mount(els) {
   let pendingNote = false;
 
   const { canvas, btnBreath, btnSeed, btnClear, readFrost, readFuel, note } = els;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const ctx = context2d(canvas);
 
   let W = 720;
   let H = 450;
   let world = freshWorld();
-  let img = null;
+  // Created with the grid it is sized to rather than started as null: `paint` reads it on every
+  // frame, and there is no frame in which "no buffer" is a state the app can act on. `resize`
+  // replaces it with one for the real pane before the first frame is asked for.
+  let img = ctx.createImageData(W, H);
 
   function freshWorld() {
     const w = createWorld(W, H, {});
@@ -123,7 +169,7 @@ const SEED_RADIUS_FRAC = 0.0055;
 const PREROLL_CELL_BUDGET = 48_000_000;
   function reset() {
     world = freshWorld();
-    img = img && img.width === W && img.height === H ? img : ctx.createImageData(W, H);
+    img = img.width === W && img.height === H ? img : ctx.createImageData(W, H);
     seed();
   }
 
@@ -153,6 +199,7 @@ const PREROLL_CELL_BUDGET = 48_000_000;
   // Dragging or holding breath removes undercooling where the finger points and
   // deposits water. Releasing lets the cold glass pull the heat back out.
 
+  /** @param {number} clientX @param {number} clientY @returns {void} */
   function breathAt(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
     pointerX = ((clientX - r.left) / r.width) * W;
@@ -253,6 +300,7 @@ const PREROLL_CELL_BUDGET = 48_000_000;
     ctx.putImageData(img, 0, 0);
   }
 
+  /** @param {string} s @returns {void} */
   function noteText(s) {
     pendingNote = true;
     note.textContent = s;

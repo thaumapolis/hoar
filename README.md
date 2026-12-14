@@ -105,8 +105,13 @@ $ nix develop          # node + playwright + browsers, pinned by flake.lock
 $ ./check.sh
 ```
 
-`check.sh` rebuilds first and refuses to test a stale artifact, then runs:
+`check.sh` type-checks the sources, rebuilds, refuses to test a stale artifact, then runs:
 
+- `tsc -p tsconfig.json` — the sources under `src/` checked as JavaScript with
+  `--checkJs --strict`. The types are JSDoc annotations only, so the shipped file is
+  unchanged apart from the comments themselves; a phase exists because a missing or
+  misspelled property is otherwise a `undefined` that the browser only reports as a
+  silently wrong picture.
 - `tests/rules.test.mjs` — the physics contract, headless: undercooling alone must not
   freeze the pane, seeds must grow monotonically, freezing must raise the film's heat,
   a warm region must halt growth, long runs must stay finite, and an unstable timestep

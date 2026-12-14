@@ -31,10 +31,45 @@ export const DEFAULTS = {
   uMelt: 0.25,
 };
 
+/**
+ * The solver's constants, in the units the comments use. `DEFAULTS` is the whole record, and a
+ * caller may hand any part of it to `createWorld`.
+ *
+ * @typedef {object} Params
+ * @property {number} tau
+ * @property {number} eps
+ * @property {number} anis
+ * @property {number} dt
+ * @property {number} latent
+ * @property {number} diffusivity
+ * @property {number} uMelt
+ */
+
+/**
+ * One pane of glass: a W x H grid in row-major order, with the phase field `phi` (-1 water, +1 ice)
+ * and the undercooling `u` as one Float64Array each, plus the two buffers the step swaps into.
+ *
+ * @typedef {object} World
+ * @property {number} W
+ * @property {number} H
+ * @property {number} n
+ * @property {Params} p
+ * @property {Float64Array} phi
+ * @property {Float64Array} u
+ * @property {Float64Array} nextPhi
+ * @property {Float64Array} nextU
+ * @property {number} steps
+ */
+
+/** @param {Params} p @returns {number} */
 export function dtLimit(p) {
   return 0.35 * p.tau / (4 * p.eps * p.eps + 1e-12);
 }
 
+/**
+ * @param {number} W @param {number} H
+ * @param {Partial<Params>} [opts] @returns {World}
+ */
 export function createWorld(W, H, opts) {
   const p = { ...DEFAULTS, ...(opts || {}) };
   if (!(W >= 16 && H >= 16)) throw new Error('grid too small');
@@ -58,6 +93,7 @@ const SQ2 = 2 * Math.SQRT2;
 // Advance one step. `breath` is an optional per-cell array of undercooling
 // removal (warm moist breath raises the surface and eats the fuel); pass null
 // when the user is not breathing.
+/** @param {World} w @param {Float64Array|null} breath @returns {World} */
 export function step(w, breath) {
   const { W, H, n, p, phi, u, nextPhi, nextU } = w;
   const eps2 = p.eps * p.eps;
@@ -113,6 +149,7 @@ export function step(w, breath) {
   return w;
 }
 
+/** @param {World} w @param {number} cx @param {number} cy @param {number} radius @returns {World} */
 export function seedCrystal(w, cx, cy, radius) {
   const { W, H, phi } = w;
   if (!(Number.isFinite(cx) && Number.isFinite(cy))) throw new Error('seed centre must be finite');
@@ -145,12 +182,17 @@ export function seedCrystal(w, cx, cy, radius) {
 // Deposit liquid water on the glass without changing its temperature: this is what
 // "breathing" does -- moist air condenses, and the film is initially at 0 undercooling.
 // Undercooling is only restored by the cold glass drawing heat out (see chill).
+/**
+ * @param {World} w @param {number} cx @param {number} cy
+ * @param {number} radius @param {number} amount @returns {World}
+ */
 export function deposit(w, cx, cy, radius, amount) {
   return wetnessPatch(w, cx, cy, radius, amount);
 }
 
 // The glass is cold and pulls heat out of the film, restoring undercooling.
 // Rate is per step; this is what lets the frost survive at all.
+/** @param {World} w @param {number} rate @returns {World} */
 export function chill(w, rate) {
   if (!(Number.isFinite(rate) && rate >= 0)) throw new Error('chill rate must be >= 0');
   for (let k = 0; k < w.n; k++) w.u[k] += rate;
@@ -158,10 +200,18 @@ export function chill(w, rate) {
 }
 
 // Warm, wet breath: removes undercooling locally and adds water.
+/**
+ * @param {World} w @param {number} cx @param {number} cy
+ * @param {number} radius @param {number} strength @returns {World}
+ */
 export function breathPatch(w, cx, cy, radius, strength) {
   return wetnessPatch(w, cx, cy, radius, strength);
 }
 
+/**
+ * @param {World} w @param {number} cx @param {number} cy
+ * @param {number} radius @param {number} amount @returns {World}
+ */
 function wetnessPatch(w, cx, cy, radius, amount) {
   const { W, H, u } = w;
   if (!(radius > 0)) throw new Error('patch radius must be positive');
@@ -181,12 +231,14 @@ function wetnessPatch(w, cx, cy, radius, amount) {
   return w;
 }
 
+/** @param {World} w @returns {number} */
 export function solidFraction(w) {
   let s = 0;
   for (let k = 0; k < w.n; k++) if (w.phi[k] > 0) s++;
   return s / w.n;
 }
 
+/** @param {World} w @returns {number} */
 export function meanUndercooling(w) {
   let s = 0;
   for (let k = 0; k < w.n; k++) s += w.u[k];

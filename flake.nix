@@ -18,6 +18,10 @@
             pkgs.nodejs_22
             pkgs.playwright-driver
             pkgs.git
+            # The checker `check.sh` runs first. The JavaScript is the artifact; this is
+            # the same source read a second time by something that refuses a misspelled
+            # property instead of reading `undefined` off it at runtime.
+            pkgs.typescript
           ];
 
           env = {
@@ -27,7 +31,7 @@
           };
 
           shellHook = ''
-            echo "Hoar: ./check.sh   (build, staleness guard, physics rules, browser artifact checks)"
+            echo "Hoar: ./check.sh   (types, build, staleness guard, physics rules, browser artifact checks)"
           '';
         };
       });
