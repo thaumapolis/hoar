@@ -1,11 +1,13 @@
 # hoar — breath on cold glass
 
-<!-- Front page image: docs/desktop.png -->
+<!-- Front page image: docs/card.png -->
 
 A pane of cold glass with a thin film of water on it. Frost nucleates, grows, and
 competes for the cold. You breathe on it to melt it back.
 
 ![hoar on desktop](docs/desktop.png)
+
+![The card the org's front page carries: a close-up of the same pane, shot at the width it is drawn at, so a frost flower is a couple of pixels across and the florets at the right are just beginning to merge.](docs/card.png)
 
 ## What you are looking at
 
